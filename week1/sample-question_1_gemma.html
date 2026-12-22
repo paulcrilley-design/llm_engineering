@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Gemma answer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="content"></div>
+<script>
+  const md = "Hello! I am happy to help you solve this maths problem. This is a great question about using the rules of exponents.\n\nThe problem we need to solve is:\n$$14^{13} \\div 7^{13}$$\n\nHere is how we can solve it step-by-step:\n\n**Step 1: Look for a pattern (The Rule of Exponents)**\n\nWhen you divide two numbers that have the same exponent (like the $13$ in both terms), you can use a special rule:\n$$\\frac{a^n}{b^n} = \\left(\\frac{a}{b}\\right)^n$$\nThis means we can move the exponent down and divide the bases ($14$ by $7$) first.\n\nSo, we can rewrite our problem like this:\n$$\\frac{14^{13}}{7^{13}} = \\left(\\frac{14}{7}\\right)^{13}$$\n\n**Step 2: Simplify the fraction**\n\nNow, we just need to calculate the fraction inside the parentheses: $\\frac{14}{7}$.\n$$14 \\div 7 = 2$$\n\nSo, our problem simplifies to:\n$$2^{13}$$\n\n**Step 3: Calculate the final power**\n\nNow we just need to figure out what $2$ raised to the power of $13$ ($2^{13}$) equals. This means multiplying $2$ by itself $13$ times.\n\n$$2^{13} = 2 \\times 2 \\times 2 \\times 2 \\times 2 \\times 2 \\times 2 \\times 2 \\times 2 \\times 2 \\times 2 \\times 2 \\times 2$$\n\nIf you calculate this (or look up powers of 2), we get:\n$$2^{10} = 1024$$\n$$2^{11} = 2048$$\n$$2^{12} = 4096$$\n$$2^{13} = 4096 \\times 2 = 8192$$\n\n***\n\n**Final Answer:**\n\nThe solution to $14^{13} \\div 7^{13}$ is **8192**.";
+  // keep the maths safe from the markdown converter, then put it back
+  const math = [];
+  const safe = md.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g, (m) => {
+    math.push(m.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
+    return "@@MATH" + (math.length - 1) + "@@";
+  });
+  const html = marked.parse(safe).replace(/@@MATH(\d+)@@/g, (m, i) => math[i]);
+  const el = document.getElementById("content");
+  el.innerHTML = html;
+  renderMathInElement(el, { delimiters: [
+    { left: "$$", right: "$$", display: true },
+    { left: "$", right: "$", display: false }
+  ]});
+</script>
+</body>
+</html>
