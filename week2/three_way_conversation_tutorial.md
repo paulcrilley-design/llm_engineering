@@ -1,6 +1,6 @@
 # Tutorial: a three-way conversation between AI models
 
-This explains `three_way_conversation.ipynb`, in which three models talk to each other:
+This explains the last code cell of `day1.ipynb`, in which three models talk to each other:
 
 | Name | Model | Company | Personality |
 |---|---|---|---|
@@ -13,7 +13,7 @@ This explains `three_way_conversation.ipynb`, in which three models talk to each
 A model **remembers nothing** between calls. Each request starts from zero. To make a "conversation",
 your program keeps the history itself and sends **all of it** every time.
 
-So the whole notebook is one loop:
+So the whole cell is one loop:
 
 1. Pick the next speaker.
 2. Send that speaker the conversation so far.
@@ -23,30 +23,13 @@ So the whole notebook is one loop:
 
 ## Step by step
 
-### 1. Imports, keys and clients
+### 1. Before you run it
 
-```python
-import os
-from dotenv import load_dotenv
-from openai import OpenAI
-from IPython.display import Markdown, display
+The cell uses `openai`, `anthropic`, `gemini`, `display` and `Markdown`, which earlier cells of
+`day1.ipynb` create. After a restart, run the imports, API keys and clients cells near the top first.
 
-load_dotenv(override=True)
-anthropic_api_key = os.getenv('ANTHROPIC_API_KEY')
-google_api_key = os.getenv('GOOGLE_API_KEY')
-
-# Same client names as in day1.ipynb
-openai = OpenAI()
-anthropic = OpenAI(api_key=anthropic_api_key, base_url="https://api.anthropic.com/v1/")
-gemini = OpenAI(api_key=google_api_key, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
-```
-
-- An **import** brings in code someone else wrote. `os` reads settings, `load_dotenv` loads your `.env`
-  file, `OpenAI` sends requests, and `Markdown` with `display` shows formatted text.
-- An **API key** is a password that identifies you to a provider and is how you get billed. Keys live
-  in `.env` so they never appear in your code or in git. `override=True` replaces values already loaded.
-- A **client** is your connection to one provider. All three use the `OpenAI` class because Anthropic
-  and Google accept the same shape of request. Only `base_url` (the address) and `api_key` change.
+A **client** is your connection to one provider. All three use the `OpenAI` class, each with its own
+address (`base_url`) and **API key**, the password that identifies you and is how you get billed.
 
 ### 2. Settings and the starting conversation
 
@@ -193,8 +176,7 @@ conversations cost more per turn.
 
 ## Try it yourself
 
-Change one thing at a time, then run the cells again from the one you changed downwards. Rerunning
-the settings cell starts the conversation afresh.
+Change one thing at a time, then run the cell again. Each run starts the conversation afresh.
 
 1. **Personalities:** make Alex an optimist and Blake a pessimist.
 2. **Length:** change `range(3)` to `range(1)` for a cheap 3-call test.
