@@ -35,7 +35,7 @@ address (`base_url`) and **API key**, the password that identifies you and is ho
 
 ```python
 # 3-way conversation: GPT (Alex), Claude (Blake) and Gemini (Charlie)
-# Models, personalities and the starting conversation
+# Uses the openai, anthropic and gemini clients created near the top of this notebook
 
 alex_model = "gpt-6-luna"
 blake_model = "claude-haiku-4-5"
