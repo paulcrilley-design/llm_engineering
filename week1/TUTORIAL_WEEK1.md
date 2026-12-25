@@ -1,15 +1,17 @@
 # Tutorial: week 1 solutions, line by line
 
-This explains every line of code in two notebooks:
+This explains the code in four notebooks, line by line:
 
 | Part | Notebook | What it builds | Models used |
 |---|---|---|---|
 | 1 | [day2 SOLUTION.ipynb](solutions/day2%20SOLUTION.ipynb) | a web page summarizer | `llama3.2`, on your computer |
 | 2 | [week1 SOLUTION.ipynb](solutions/week1%20SOLUTION.ipynb) | a technical question answerer | `gpt-4o-mini` (OpenAI) and `llama3.2` |
+| 3 | [week1 EXERCISE.ipynb](week1%20EXERCISE.ipynb) | your own question answerer | `gpt-4o-mini` |
+| 4 | [week1 EXERCISE REPURPOSE.ipynb](week1%20EXERCISE%20REPURPOSE.ipynb) | a maths tutor that reads a photo | `gpt-4o-mini` and `gemma4:e2b-it-qat` |
 
 ## The big idea
 
-Both notebooks do the same three things:
+All four notebooks do the same three things:
 
 1. Build some text to send (the **prompt**).
 2. Send it to a model.
@@ -20,6 +22,77 @@ Only the details change: where the text comes from, which model answers, and how
 A notebook is made of **cells**. Run them from the top down, because later cells use things that
 earlier cells create. A line starting with `#` is a **comment**: a note for people, which Python
 ignores.
+
+---
+
+## First: the OpenAI chat completions call
+
+Most of the model calls in these notebooks use one method from OpenAI's library, called
+**chat completions**: you send a conversation, and the model sends back the next message.
+
+```python
+response = client.chat.completions.create(model="...", messages=[...])
+reply = response.choices[0].message.content
+```
+
+| Piece | Meaning |
+|---|---|
+| `client` | the object made with `OpenAI()`. The notebooks name it `openai` or `ollama` |
+| `.chat.completions.create(...)` | "create the next message in this chat" |
+| `model=` | which model answers |
+| `messages=` | the conversation: a list of dictionaries, each with a `role` and a `content` |
+| `stream=True` | optional: send the reply back in pieces as it is written |
+| `response.choices[0].message.content` | the reply text, without streaming |
+| `chunk.choices[0].delta.content` | the new piece of text, with streaming |
+
+The roles are `system` (the model's job), `user` (your request) and `assistant` (a reply from the
+model, included when you continue a conversation). The model remembers nothing between calls, so
+everything it needs must be in `messages`.
+
+Here is how it appears in different notebook cells.
+
+**Week 1 solution: system and user messages, streamed** (Part 2)
+
+```python
+stream = openai.chat.completions.create(model=MODEL_GPT, messages=messages,stream=True)
+```
+
+**Week 1 exercise: just a user message, written inside the call** (Part 3)
+
+```python
+stream = openai.chat.completions.create(
+    model=MODEL_GPT,
+    messages=[{"role": "user", "content": question}],
+    stream=True,
+)
+```
+
+**Repurposed exercise: text and a photo** (Part 4). Here `content` is a list instead of a string:
+
+```python
+"content": [
+    {"type": "text", "text": question},
+    {
+        "type": "image_url",
+        "image_url": {"url": f"data:{mime_type};base64,{image_b64}"},
+    },
+],
+```
+
+**Repurposed exercise: the same method, pointed at your own computer** (Part 4)
+
+```python
+ollama = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+
+stream = ollama.chat.completions.create(
+    model=MODEL_GEMMA,
+    messages=messages,   # same messages (system prompt + photo) as the GPT call
+    stream=True,
+)
+```
+
+Ollama accepts requests in the same shape as OpenAI, so only the address and model name change.
+Parts 1 and 2 use Ollama's own library instead, with `ollama.chat(...)`.
 
 ---
 
@@ -468,6 +541,414 @@ display(Markdown(reply))
 | Cost | paid | free |
 | The call | `openai.chat.completions.create(...)` | `ollama.chat(...)` |
 | The text (no streaming) | `response.choices[0].message.content` | `response['message']['content']` |
+
+---
+
+# Part 3: the week 1 exercise
+
+This is a shorter version of Part 2: you ask a technical question and OpenAI's model answers.
+
+## Before you run it
+
+You need your OpenAI API key in `.env` (see Part 2). Ollama is not needed, because the Llama cell is
+still empty.
+
+## Step by step
+
+### 1. Imports
+
+```python
+# imports
+
+import os
+from dotenv import load_dotenv
+from openai import OpenAI
+from IPython.display import Markdown, display, update_display
+```
+
+| Line | Meaning |
+|---|---|
+| `import os` | tools for talking to the operating system. This notebook does not use it, so it could be removed |
+| `from dotenv import load_dotenv` | reads your `.env` file |
+| `from openai import OpenAI` | the class used to talk to OpenAI |
+| `from IPython.display import ...` | show formatted text, and update it on screen |
+
+### 2. The model names
+
+```python
+# constants
+
+MODEL_GPT = 'gpt-4o-mini'
+MODEL_LLAMA = 'llama3.2'
+```
+
+The same two constants as Part 2. `MODEL_LLAMA` is defined but not yet used.
+
+### 3. Set up
+
+```python
+# set up environment
+
+load_dotenv(override=True)
+openai = OpenAI()
+```
+
+| Line | Meaning |
+|---|---|
+| `load_dotenv(override=True)` | read `.env`. `override=True` means its values replace any already set on your computer |
+| `openai = OpenAI()` | create the client |
+
+### 4. The question
+
+```python
+# here is the question; type over this to ask something new
+
+question = """
+Please explain what this code does and why:
+yield from {book.get("author") for book in books if book.get("author")}
+"""
+```
+
+A string over several lines. Part 2 explains what the code inside the question does.
+
+### 5. GPT answers, with streaming
+
+```python
+# Get gpt-4o-mini to answer, with streaming
+
+stream = openai.chat.completions.create(
+    model=MODEL_GPT,
+    messages=[{"role": "user", "content": question}],
+    stream=True,
+)
+
+response = ""
+display_handle = display(Markdown(""), display_id=True)
+for chunk in stream:
+    response += chunk.choices[0].delta.content or ""
+    update_display(Markdown(response), display_id=display_handle.display_id)
+```
+
+| Line | Meaning |
+|---|---|
+| `stream = openai.chat.completions.create(` | start the call. The brackets let it run over several lines |
+| `model=MODEL_GPT,` | which model answers |
+| `messages=[{"role": "user", "content": question}],` | a list with one message. There is no system prompt, so the model uses its usual behaviour |
+| `stream=True,` | ask for the reply in pieces |
+| `response = ""` | an empty string to collect the pieces |
+| `display_handle = display(...)` | make an output area that can be updated |
+| `for chunk in stream:` | repeat for each piece |
+| `response += chunk.choices[0].delta.content or ""` | add the new text, or nothing if the piece has none |
+| `update_display(...)` | redraw the answer so far |
+
+Unlike Part 2, there is no `replace` line, so code blocks display correctly.
+
+### 6. Llama (still to do)
+
+```python
+# Get Llama 3.2 to answer
+```
+
+This cell holds only a comment, so running it does nothing. To finish the exercise, add:
+
+```python
+import ollama
+
+response = ollama.chat(model=MODEL_LLAMA, messages=[{"role": "user", "content": question}])
+display(Markdown(response['message']['content']))
+```
+
+---
+
+# Part 4: a maths tutor that reads a photo
+
+The same pattern, put to a new use: you give it a photo of a maths problem. Two models solve it, one
+paid (OpenAI) and one local (Gemma), and the answers are saved to files.
+
+## Before you run it
+
+- Your OpenAI API key is in `.env`.
+- Ollama is running, with the model downloaded: `ollama pull gemma4:e2b-it-qat`.
+- A photo named `sample-question_1.jpg` is in the `week1` folder.
+
+## Step by step
+
+### 1. Imports
+
+```python
+# imports
+
+import os
+from dotenv import load_dotenv
+from openai import OpenAI
+from IPython.display import Markdown, display, update_display
+```
+
+The same as Part 3.
+
+### 2. The model names
+
+```python
+# constants
+
+MODEL_GPT = 'gpt-4o-mini'
+MODEL_GEMMA = 'gemma4:e2b-it-qat'   # vision model already installed in Ollama (see: ollama list)
+```
+
+| Line | Meaning |
+|---|---|
+| `MODEL_GPT = 'gpt-4o-mini'` | the OpenAI model |
+| `MODEL_GEMMA = '...'` | a local model that can read images (a **vision** model) |
+
+### 3. Set up
+
+```python
+# set up environment
+
+load_dotenv(override=True)
+openai = OpenAI()
+```
+
+The same as Part 3.
+
+### 4. The instructions and the photo
+
+```python
+# here is the question: a photo of a maths problem
+
+import base64
+import mimetypes
+
+system_prompt = """You are a friendly Grade 6 maths tutor.
+Solve the problem step by step, explain each step in simple language,
+and state the final answer clearly at the end.
+Write all fractions and maths expressions in LaTeX, using $...$ for inline
+maths and $$...$$ for maths on its own line (for example $\\frac{3}{4}$).
+Do not use \\( \\) or \\[ \\] delimiters."""
+
+image_path = "sample-question_1.jpg"   # photo in the week1 folder; change the name to use another
+
+mime_type = mimetypes.guess_type(image_path)[0] or "image/jpeg"
+with open(image_path, "rb") as f:
+    image_b64 = base64.b64encode(f.read()).decode("utf-8")
+
+question = "Solve the maths question in this photo."
+```
+
+| Line | Meaning |
+|---|---|
+| `import base64` | a tool that turns a file's bytes into plain text |
+| `import mimetypes` | a tool that works out a file's type from its name |
+| `system_prompt = """..."""` | the model's job: a Grade 6 maths tutor |
+| `Write all fractions ... in LaTeX` | **LaTeX** is a way of typing maths, so `$\frac{3}{4}$` displays as a fraction. In the code the backslash is doubled, so Python keeps one |
+| `Do not use ... delimiters.` | asks for `$` marks only, which the display can show |
+| `image_path = "sample-question_1.jpg"` | which photo to read |
+| `mime_type = mimetypes.guess_type(image_path)[0] or "image/jpeg"` | the file type, such as `image/jpeg`. The fallback is used if it cannot be guessed |
+| `with open(image_path, "rb") as f:` | open the file for reading (`r`) as raw bytes (`b`). It closes itself afterwards |
+| `image_b64 = base64.b64encode(f.read()).decode("utf-8")` | read the bytes, encode them as text (**base64**), and make that a normal string |
+| `question = "..."` | the words sent with the photo |
+
+A request is sent as text, which is why the photo has to be turned into text first.
+
+### 5. GPT reads the photo
+
+```python
+# Get gpt-4o-mini to answer, with streaming
+
+messages = [
+    {"role": "system", "content": system_prompt},
+    {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": question},
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:{mime_type};base64,{image_b64}"},
+            },
+        ],
+    },
+]
+
+stream = openai.chat.completions.create(
+    model=MODEL_GPT,
+    messages=messages,
+    stream=True,
+)
+
+response = ""
+display_handle = display(Markdown(""), display_id=True)
+for chunk in stream:
+    response += chunk.choices[0].delta.content or ""
+    update_display(Markdown(response), display_id=display_handle.display_id)
+```
+
+| Line | Meaning |
+|---|---|
+| `messages = [` | start the conversation list |
+| `{"role": "system", "content": system_prompt},` | the tutor instructions |
+| `"role": "user",` | the second message is your request |
+| `"content": [` | a list, because there are two things to send |
+| `{"type": "text", "text": question},` | the words |
+| `"type": "image_url",` | the other item is a picture |
+| `"image_url": {"url": f"data:{mime_type};base64,{image_b64}"},` | a **data URL**: the photo itself written into the address, so no website is needed |
+| `stream = openai.chat.completions.create(...)` | send it, asking for pieces. This call costs money and sends the photo to OpenAI |
+| `for chunk in stream:` and the lines inside | collect and show the answer, as in Part 3 |
+
+### 6. Save the answer
+
+```python
+# Save the answer as a markdown file
+
+from pathlib import Path
+
+output_path = Path(image_path).with_suffix(".md")   # e.g. sample-question_1.md
+output_path.write_text(response, encoding="utf-8")
+print(f"Saved to {output_path}")
+```
+
+| Line | Meaning |
+|---|---|
+| `from pathlib import Path` | a tool for working with file names |
+| `output_path = Path(image_path).with_suffix(".md")` | the photo's name, ending in `.md` instead of `.jpg` |
+| `output_path.write_text(response, encoding="utf-8")` | write the answer to that file. An older file of that name is replaced |
+| `print(f"Saved to {output_path}")` | tell you where it went |
+
+### 7. Gemma reads the same photo
+
+```python
+# Get Gemma to answer, with streaming (runs locally via Ollama)
+
+ollama = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+
+stream = ollama.chat.completions.create(
+    model=MODEL_GEMMA,
+    messages=messages,   # same messages (system prompt + photo) as the GPT call
+    stream=True,
+)
+
+response_gemma = ""
+display_handle = display(Markdown(""), display_id=True)
+for chunk in stream:
+    response_gemma += chunk.choices[0].delta.content or ""
+    update_display(Markdown(response_gemma), display_id=display_handle.display_id)
+```
+
+| Line | Meaning |
+|---|---|
+| `ollama = OpenAI(base_url=..., api_key="ollama")` | a second client, pointed at your own computer. The library insists on a key, but Ollama ignores it |
+| `stream = ollama.chat.completions.create(` | the same method as before |
+| `model=MODEL_GEMMA,` | the local model |
+| `messages=messages,` | the same instructions and photo, so the comparison is fair |
+| `response_gemma = ""` | a separate string, so GPT's answer is kept |
+| `for chunk in stream:` and the lines inside | collect and show the answer |
+
+Here `ollama` is a variable holding an OpenAI client. It is not the `ollama` library used in Parts 1
+and 2.
+
+### 8. Make a web page of Gemma's answer
+
+This is one long cell, shown here in three pieces. It mixes three languages: **Python** builds the
+file, **HTML** describes the page, and **JavaScript** runs in the browser to format the answer.
+
+**Start of the cell**
+
+```python
+import json
+import webbrowser
+from pathlib import Path
+```
+
+| Line | Meaning |
+|---|---|
+| `import json` | a tool that can write a Python string in a form JavaScript understands |
+| `import webbrowser` | opens pages in your browser |
+| `from pathlib import Path` | file names, as before |
+
+**The page template**
+
+```python
+page = """<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Gemma answer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="content"></div>
+<script>
+  const md = __ANSWER__;
+  // keep the maths safe from the markdown converter, then put it back
+  const math = [];
+  const safe = md.replace(/\\$\\$([\\s\\S]+?)\\$\\$|\\$([^$\\n]+?)\\$/g, (m) => {
+    math.push(m.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
+    return "@@MATH" + (math.length - 1) + "@@";
+  });
+  const html = marked.parse(safe).replace(/@@MATH(\\d+)@@/g, (m, i) => math[i]);
+  const el = document.getElementById("content");
+  el.innerHTML = html;
+  renderMathInElement(el, { delimiters: [
+    { left: "$$", right: "$$", display: true },
+    { left: "$", right: "$", display: false }
+  ]});
+</script>
+</body>
+</html>
+"""
+```
+
+| Line | Meaning |
+|---|---|
+| `page = """..."""` | the whole web page, stored as one string |
+| `<!DOCTYPE html>`, `<html>`, `<head>`, `<body>` | the standard outline of a web page |
+| `<meta charset="utf-8">` | use the text encoding that handles all characters |
+| `<title>` | the name shown on the browser tab |
+| `<link ...katex.min.css>` | styling for maths |
+| `<script src=...marked.min.js>` | loads **marked**, which turns Markdown into HTML |
+| `<script src=...katex.min.js>` and `auto-render` | load **KaTeX**, which draws the LaTeX maths |
+| `<style> body { ... } </style>` | the font, width, margins and line spacing |
+| `<div id="content"></div>` | an empty box where the answer will go |
+| `const md = __ANSWER__;` | `__ANSWER__` is a placeholder that Python fills in later |
+| `const math = [];` | an empty list to hold the maths while the Markdown is converted |
+| `const safe = md.replace(/.../g, (m) => {` | find each piece of maths between `$` or `$$` marks. The pattern is a **regular expression** |
+| `math.push(m.replace(...))` | store the maths, with `&`, `<` and `>` made safe for HTML |
+| `return "@@MATH" + (math.length - 1) + "@@";` | leave a numbered marker in its place |
+| `});` | end of that step |
+| `const html = marked.parse(safe).replace(...)` | convert the Markdown to HTML, then put the maths back |
+| `const el = document.getElementById("content");` | find the empty box |
+| `el.innerHTML = html;` | put the answer in it |
+| `renderMathInElement(el, { delimiters: [...] });` | draw the maths. `display: true` puts it on its own line |
+
+**End of the cell**
+
+```python
+answer_js = json.dumps(response_gemma).replace("</", "<\\/")   # keeps the text safe inside <script>
+html_path = Path(image_path).with_name(Path(image_path).stem + "_gemma.html")   # e.g. sample-question_1_gemma.html
+html_path.write_text(page.replace("__ANSWER__", answer_js), encoding="utf-8")
+print(f"Saved to {html_path}")
+
+webbrowser.open(html_path.resolve().as_uri())   # opens it in your browser
+```
+
+| Line | Meaning |
+|---|---|
+| `answer_js = json.dumps(response_gemma).replace(...)` | prepare the answer to sit inside the script, so it cannot end the script early |
+| `html_path = Path(image_path).with_name(...)` | the new file name, the photo's name plus `_gemma.html` |
+| `html_path.write_text(page.replace("__ANSWER__", answer_js), ...)` | fill in the placeholder and save the page |
+| `print(f"Saved to {html_path}")` | tell you where it went |
+| `webbrowser.open(html_path.resolve().as_uri())` | open the saved file. `resolve()` gives the full path and `as_uri()` turns it into a `file://` address |
+
+Two things to know:
+
+- The page downloads marked and KaTeX when opened, so it needs an internet connection.
+- The page shows the model's reply as HTML without cleaning it. That is fine for your own practice,
+  but an app for other people should clean it first.
 
 ---
 
